@@ -33,8 +33,12 @@ export default function Login() {
       // Save user information
       localStorage.setItem("user", JSON.stringify(data.user));
 
-      // Redirect to dashboard
-      navigate("/dashboard");
+      // Redirect based on account role
+      if (data.user.role === "admin") {
+        navigate("/admin", { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
 
     } catch (err) {
       setError(err.message);

@@ -8,15 +8,17 @@ const registerUser = async (req, res) => {
     try {
         const { name, email, password } = req.body;
 
-        // Check empty fields
         if (!name || !email || !password) {
             return res.status(400).json({
                 message: "Please fill all fields"
             });
         }
 
-        // Check existing user
-        const existingUser = await User.findOne({ email });
+        const normalizedEmail = email.toLowerCase().trim();
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
 
         if (existingUser) {
             return res.status(400).json({
@@ -24,14 +26,15 @@ const registerUser = async (req, res) => {
             });
         }
 
-        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Create new user
+        // Public registration always creates a normal user
         const newUser = await User.create({
             name,
-            email,
-            password: hashedPassword
+            email: normalizedEmail,
+            password: hashedPassword,
+            role: "user",
+            status: "active"
         });
 
         res.status(201).json({
@@ -39,7 +42,9 @@ const registerUser = async (req, res) => {
             user: {
                 id: newUser._id,
                 name: newUser.name,
-                email: newUser.email
+                email: newUser.email,
+                role: newUser.role,
+                status: newUser.status
             }
         });
 
@@ -53,22 +58,19 @@ const registerUser = async (req, res) => {
 };
 
 
-
 // LOGIN USER
 const loginUser = async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        // Check required fields
         if (!email || !password) {
             return res.status(400).json({
                 message: "Please enter email and password"
             });
         }
 
-        // Find user in MongoDB
         const user = await User.findOne({
-            email: email.toLowerCase()
+            email: email.toLowerCase().trim()
         });
 
         if (!user) {
@@ -77,7 +79,6 @@ const loginUser = async (req, res) => {
             });
         }
 
-        // Compare password with hashed password
         const isMatch = await bcrypt.compare(
             password,
             user.password
@@ -89,21 +90,34 @@ const loginUser = async (req, res) => {
             });
         }
 
-        // Generate JWT token
+        // Block inactive or blocked accounts
+        if (user.status !== "active") {
+            return res.status(403).json({
+                message: "Your account is inactive or blocked"
+            });
+        }
+
+        // JWT includes user ID and role
         const token = jwt.sign(
-            { id: user._id },
+            {
+                id: user._id,
+                role: user.role
+            },
             process.env.JWT_SECRET,
-            { expiresIn: "1d" }
+            {
+                expiresIn: "1d"
+            }
         );
 
-        // Send response
         res.status(200).json({
             message: "Login successful",
             token,
             user: {
                 id: user._id,
                 name: user.name,
-                email: user.email
+                email: user.email,
+                role: user.role,
+                status: user.status
             }
         });
 
@@ -116,5 +130,7 @@ const loginUser = async (req, res) => {
     }
 };
 
-
-module.exports = { registerUser,loginUser };
+module.exports = {
+    registerUser,
+    loginUser
+};

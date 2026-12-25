@@ -38,3 +38,24 @@ export const loginUser = async (userData) => {
 
     return data;
 };
+
+// GET ADMIN DASHBOARD STATISTICS
+export const getAdminStats = async () => {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(`${API_URL}/admin/stats`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+        }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || "Failed to fetch admin statistics");
+    }
+
+    return data.stats;
+};

@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
@@ -8,6 +8,8 @@ import UserManagement from "../components/UserManagement";
 import Predictions from "../components/Predictions";
 import Incidents from "../components/Incidents";
 import ModelMonitoring from "../components/ModelMonitoring";
+
+import { getAdminStats } from "../services/api";
 
 import {
   Users,
@@ -19,10 +21,44 @@ import {
 export default function AdminDashboard() {
   const [active, setActive] = useState("Dashboard Overview");
 
+  const [statsData, setStatsData] = useState({
+    totalUsers: 0,
+    activeUsers: 0,
+    inactiveUsers: 0,
+    blockedUsers: 0,
+    adminUsers: 0,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const data = await getAdminStats();
+        setStatsData(data);
+        setError("");
+      } catch (err) {
+        console.error("Dashboard Stats Error:", err);
+        setError(err.message || "Failed to load dashboard data");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchStats();
+
+    const interval = setInterval(fetchStats, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
   const stats = [
     {
       icon: Users,
-      value: "3,482",
+      value: loading
+        ? "..."
+        : statsData.totalUsers.toLocaleString(),
       label: "Registered Users",
       color: "green",
       growth: "+4.2%",
@@ -61,6 +97,13 @@ export default function AdminDashboard() {
         <Header title={active} />
 
         <div className="dashboard-content">
+
+          {error && (
+            <p style={{ color: "red" }}>
+              {error}
+            </p>
+          )}
+
           <section className="stats-grid">
             {stats.map((item) => (
               <StatCard key={item.label} {...item} />
@@ -76,6 +119,7 @@ export default function AdminDashboard() {
             <Incidents />
             <ModelMonitoring />
           </section>
+
         </div>
       </main>
     </div>
